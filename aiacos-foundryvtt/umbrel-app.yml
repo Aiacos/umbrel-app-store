@@ -103,7 +103,7 @@ description: >-
 
 
   Your worlds, systems, modules, and uploaded assets are stored on your Umbrel. This package uses the community-maintained felddy/foundryvtt Docker image, which downloads Foundry from your own account and does not include any Foundry software.
-releaseNotes: "Foundry Virtual Tabletop 14.370. Full release notes: https://foundryvtt.com/releases/14.370"
+releaseNotes: "Foundry Virtual Tabletop 14.370. Foundry is downloaded again from your foundryvtt.com account on start, so keep FOUNDRY_USERNAME and FOUNDRY_PASSWORD set. Full release notes: https://foundryvtt.com/releases/14.370"
 developer: Foundry Gaming
 website: https://foundryvtt.com
 dependencies: []
