@@ -74,7 +74,7 @@ environment:
     note: When true, LiveKit also offers your public IP address, next to your home network and VPN addresses, so players can join from the internet. Forward ports 7881 TCP and 7882 UDP on your router to your Umbrel for that. Set to false to keep audio and video on your home network and VPN.
 category: media
 name: Foundry VTT
-version: "14.371"
+version: "14.371-patch.1"
 tagline: Self-hosted virtual tabletop for role-playing games
 icon: https://raw.githubusercontent.com/Aiacos/umbrel-apps/foundryvtt-assets/foundryvtt/icon.png
 description: >-
@@ -103,7 +103,7 @@ description: >-
 
 
   Your worlds, systems, modules, and uploaded assets are stored on your Umbrel. This package uses the community-maintained felddy/foundryvtt Docker image, which downloads Foundry from your own account and does not include any Foundry software.
-releaseNotes: "Foundry Virtual Tabletop 14.371. Foundry is downloaded again from your foundryvtt.com account on start, so keep FOUNDRY_USERNAME and FOUNDRY_PASSWORD set. Full release notes: https://foundryvtt.com/releases/14.371"
+releaseNotes: "umbrelOS now always opens Foundry over HTTPS. Over plain HTTP the browser dropped Foundry's secure session cookie, so the login page reloaded in a loop. If you bookmarked an http:// address, open it with https:// instead."
 developer: Foundry Gaming
 website: https://foundryvtt.com
 dependencies: []
@@ -112,6 +112,7 @@ support: https://github.com/felddy/foundryvtt-docker/discussions
 port: 30000
 gallery: []
 path: ""
+requiresHttps: true
 defaultUsername: foundryvtt
 defaultPassword: ""
 deterministicPassword: true
