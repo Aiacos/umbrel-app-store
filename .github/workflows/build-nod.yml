@@ -2,8 +2,12 @@ name: Build Nod images
 
 # n8n does not publish Nod images, so this builds them from the n8n-io/nod
 # release tag with upstream's own Dockerfiles, for linux/amd64 and linux/arm64.
+# Every day it checks for a newer Nod release; when there is one, it builds the
+# images and bumps aiacos-nod, so umbrelOS offers the update to installed apps.
 
 on:
+  schedule:
+    - cron: "29 5 * * *"
   workflow_dispatch:
     inputs:
       version:
@@ -11,7 +15,7 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
@@ -23,7 +27,9 @@ jobs:
     outputs:
       version: ${{ steps.release.outputs.version }}
       commit: ${{ steps.release.outputs.commit }}
+      needed: ${{ steps.release.outputs.needed }}
     steps:
+      - uses: actions/checkout@v4
       - id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,11 +43,20 @@ jobs:
           version="${tag#nod-v}"
           [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: ${tag}" >&2; exit 1; }
           commit="$(gh api "repos/n8n-io/nod/commits/${tag}" --jq .sha)"
+          current="$(sed -n 's/^version: "\(.*\)"$/\1/p' aiacos-nod/umbrel-app.yml)"
+          echo "Packaged: ${current}, release: ${version}"
+          needed=true
+          if [ "${GITHUB_EVENT_NAME}" = schedule ] &&
+            [ "$(printf '%s\n%s\n' "${current}" "${version}" | sort -V | tail -n 1)" = "${current}" ]; then
+            needed=false
+          fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+          echo "needed=${needed}" >> "$GITHUB_OUTPUT"
 
   build:
     needs: release
+    if: needs.release.outputs.needed == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -105,6 +120,11 @@ jobs:
   merge:
     needs: [release, build]
     runs-on: ubuntu-24.04
+    outputs:
+      server: ${{ steps.publish.outputs.server }}
+      browser: ${{ steps.publish.outputs.browser }}
+      workspace: ${{ steps.publish.outputs.workspace }}
+      runtime: ${{ steps.publish.outputs.runtime }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -118,6 +138,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - name: Publish multi-arch tags
+        id: publish
         env:
           VERSION: ${{ needs.release.outputs.version }}
         run: |
@@ -126,5 +147,47 @@ jobs:
             refs=$(for f in digests/${image}-*; do printf 'ghcr.io/aiacos/nod-%s@%s ' "${image}" "$(cat "$f")"; done)
             docker buildx imagetools create -t "ghcr.io/aiacos/nod-${image}:${VERSION}" ${refs}
             digest="$(docker buildx imagetools inspect "ghcr.io/aiacos/nod-${image}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)"
+            raw="$(docker buildx imagetools inspect --raw "ghcr.io/aiacos/nod-${image}:${VERSION}")"
+            for arch in amd64 arm64; do
+              jq -e --arg a "${arch}" '[.manifests[].platform | select(.os == "linux" and .architecture == $a)] | length > 0' <<<"${raw}" >/dev/null \
+                || { echo "nod-${image}:${VERSION} has no linux/${arch} image" >&2; exit 1; }
+            done
+            echo "${image}=${digest}" >> "$GITHUB_OUTPUT"
             echo "ghcr.io/aiacos/nod-${image}:${VERSION}@${digest}" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+
+  bump:
+    needs: [release, merge]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bump aiacos-nod
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          SERVER: ${{ needs.merge.outputs.server }}
+          BROWSER: ${{ needs.merge.outputs.browser }}
+          WORKSPACE: ${{ needs.merge.outputs.workspace }}
+          RUNTIME: ${{ needs.merge.outputs.runtime }}
+        run: |
+          set -euo pipefail
+          app=aiacos-nod
+          for pair in "server=${SERVER}" "browser=${BROWSER}" "workspace=${WORKSPACE}" "runtime=${RUNTIME}"; do
+            image="${pair%%=*}"
+            digest="${pair#*=}"
+            [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Bad digest for ${image}: ${digest}" >&2; exit 1; }
+            sed -i -E "s|(ghcr.io/aiacos/nod-${image}:)[0-9.]+@sha256:[0-9a-f]{64}|\1${VERSION}@${digest}|g" "${app}/docker-compose.yml"
+          done
+          sed -i -E "s|^version: \".*\"$|version: \"${VERSION}\"|" "${app}/umbrel-app.yml"
+          sed -i -E "s|(n8n-io/nod/)nod-v[0-9.]+(/public/)|\1nod-v${VERSION}\2|" "${app}/umbrel-app.yml"
+          notes="Nod ${VERSION}. Full release notes: https://github.com/n8n-io/nod/releases/tag/nod-v${VERSION}"
+          sed -i -E "s|^releaseNotes: .*$|releaseNotes: \"${notes}\"|" "${app}/umbrel-app.yml"
+          git --no-pager diff
+          if git diff --quiet; then
+            echo "Nothing to change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update Nod to ${VERSION}"
+          git pull --rebase
+          git push

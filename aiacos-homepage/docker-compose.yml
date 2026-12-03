@@ -1,0 +1,18 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: aiacos-homepage_web_1
+      APP_PORT: 3000
+
+  web:
+    image: ghcr.io/gethomepage/homepage:v2.9.1@sha256:62d91aa40aaa6ce04facb0d378d683f0b1e1b55c5d529153ecf589d87e5fd35e
+    restart: on-failure
+    environment:
+      # The entrypoint drops to this user and keeps /app/config owned by it.
+      PUID: 1000
+      PGID: 1000
+      # Hosts Homepage answers to. Umbrel's login already guards the app, so
+      # any address works by default; the settings can narrow it.
+      HOMEPAGE_ALLOWED_HOSTS: "*"
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/app/config
