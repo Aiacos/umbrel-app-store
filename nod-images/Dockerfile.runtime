@@ -1,0 +1,7 @@
+# Nod's filtered Docker proxy (deployment/self-host/docker-proxy.mjs, unmodified),
+# served on a unix socket. Build context: a checkout of n8n-io/nod with
+# runtime.mjs copied into deployment/self-host/.
+FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+WORKDIR /app
+COPY deployment/self-host/docker-proxy.mjs deployment/self-host/runtime.mjs ./
+CMD ["node", "/app/runtime.mjs"]
