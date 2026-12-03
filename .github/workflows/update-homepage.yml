@@ -55,6 +55,7 @@ jobs:
 
           sed -i -E "s|(image: ${image}:)v[0-9.]+@sha256:[0-9a-f]+|\1${release}@${digest}|" "${app}/docker-compose.yml"
           sed -i -E "s|^version: \".*\"$|version: \"${version}\"|" "${app}/umbrel-app.yml"
+          sed -i -E "s|(gethomepage/homepage/)v[0-9.]+(/public/)|\1${release}\2|" "${app}/umbrel-app.yml"
           notes="Homepage ${version}. Full release notes: https://github.com/gethomepage/homepage/releases/tag/${release}"
           sed -i -E "s|^releaseNotes: .*$|releaseNotes: \"${notes}\"|" "${app}/umbrel-app.yml"
           git --no-pager diff

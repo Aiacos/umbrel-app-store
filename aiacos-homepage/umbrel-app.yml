@@ -18,7 +18,7 @@ category: networking
 name: Homepage
 version: "2.9.1"
 tagline: A customizable dashboard for your services
-icon: https://cdn.jsdelivr.net/gh/selfhst/icons/png/homepage.png
+icon: https://raw.githubusercontent.com/gethomepage/homepage/v2.9.1/public/android-chrome-512x512.png
 description: >-
   Homepage is a fast, fully static dashboard for your self-hosted services, with live widgets for more than 100 apps, bookmarks, search and weather.
 
