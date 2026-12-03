@@ -1,0 +1,42 @@
+manifestVersion: 2.0
+id: aiacos-homepage
+storage:
+  dataRoot: data
+folderAccess:
+  - id: config
+    name: Configuration
+    note: Leave unconnected to keep the configuration in the app's own storage. Connect a folder, such as Home/Homepage, to edit services.yaml, widgets.yaml, bookmarks.yaml and settings.yaml with the Files app. An empty folder gets the default files on the next start.
+    mounts:
+      - service: web
+        targetPath: /app/config
+environment:
+  - name: HOMEPAGE_ALLOWED_HOSTS
+    services: [web]
+    default: "*"
+    note: Comma-separated host:port pairs Homepage answers to, such as umbrel.local:3095,192.168.1.10:3095. "*" allows any address, which is fine while Umbrel's login protects the app.
+category: networking
+name: Homepage
+version: "2.9.1"
+tagline: A customizable dashboard for your services
+icon: https://raw.githubusercontent.com/gethomepage/homepage/v2.9.1/public/android-chrome-512x512.png
+description: >-
+  Homepage is a fast, fully static dashboard for your self-hosted services, with live widgets for more than 100 apps, bookmarks, search and weather.
+
+
+  It is configured with YAML files: services.yaml, widgets.yaml, bookmarks.yaml and settings.yaml. To edit them without SSH, connect a folder such as Home/Homepage under Configuration in the app's settings, then open the files with the Files app. Homepage reloads them automatically.
+
+
+  Docker container status is not available, because this package does not give Homepage access to Umbrel's Docker engine. Service widgets that use an app's own API work normally: point them at http://umbrel.local:<port> or at the app's container name.
+releaseNotes: ""
+developer: gethomepage
+website: https://gethomepage.dev
+dependencies: []
+repo: https://github.com/gethomepage/homepage
+support: https://github.com/gethomepage/homepage/discussions
+port: 3095
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Aiacos
+submission: https://github.com/Aiacos/umbrel-app-store
