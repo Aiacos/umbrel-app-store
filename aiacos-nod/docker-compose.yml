@@ -1,11 +1,93 @@
 services:
   app_proxy:
     environment:
-      APP_HOST: aiacos-nod_server_1
+      APP_HOST: aiacos-nod_gate_1
       APP_PORT: 4310
       # Telegram, WhatsApp and Composio call these from the internet. Nod checks
       # their signatures or secrets itself; everything else keeps Umbrel's login.
       PROXY_AUTH_WHITELIST: "/api/webhooks/*"
+
+  # Small proxy in front of Nod, behind Umbrel's login:
+  # - it signs every request in with Nod's token, so Umbrel's login is the only
+  #   one. /api/webhooks/* is public, so it never gets the token there;
+  # - it lets Nod open on any address (IP, umbrel.local, Tailscale). Nod accepts
+  #   one origin only, so same-origin requests are presented as NOD_PUBLIC_URL.
+  #   Cross-origin requests keep their Origin, and Nod still refuses them.
+  gate:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    restart: on-failure
+    user: "101:101"
+    environment:
+      NOD_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:4310
+      NOD_AUTH_TOKEN: ${APP_PASSWORD}
+      NOD_GATE_CONF: |
+        map $$http_upgrade $$nod_connection {
+            default upgrade;
+            "" "";
+        }
+        # Same-origin request (Origin host = Host): present it as NOD_PUBLIC_URL.
+        map "$$http_origin|$$http_host" $$nod_origin {
+            default $$http_origin;
+            "~^https?://([^/|]+)\|\1$$" "@ORIGIN@";
+        }
+        # Encoded or relative paths could read as /api/webhooks/* to Umbrel and
+        # as another path here, so refuse them.
+        map $$request_uri $$nod_odd_path {
+            default 0;
+            "~^[^?]*(\.\.|//|\x5c|%2[eEfF]|%5[cC])" 1;
+        }
+        server {
+            listen 4310;
+            server_tokens off;
+            client_max_body_size 0;
+            resolver 127.0.0.11 valid=10s ipv6=off;
+            set $$nod_server http://aiacos-nod_server_1:4310;
+            proxy_http_version 1.1;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_read_timeout 1h;
+            proxy_send_timeout 1h;
+            if ($$nod_odd_path) {
+                return 400;
+            }
+            location ~* ^/api/webhooks(/|$$) {
+                proxy_pass $$nod_server;
+                proxy_set_header Host "@HOST@";
+                proxy_set_header Origin $$nod_origin;
+                proxy_set_header Upgrade $$http_upgrade;
+                proxy_set_header Connection $$nod_connection;
+                proxy_set_header Authorization $$http_authorization;
+            }
+            location / {
+                proxy_pass $$nod_server;
+                proxy_set_header Host "@HOST@";
+                proxy_set_header Origin $$nod_origin;
+                proxy_set_header Upgrade $$http_upgrade;
+                proxy_set_header Connection $$nod_connection;
+                proxy_set_header Authorization "Bearer @TOKEN@";
+            }
+        }
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        origin="$${NOD_PUBLIC_URL%/}"
+        host="$${origin#https://}"
+        printf '%s' "$${origin}" | grep -Eq '^https://[A-Za-z0-9.:-]+$$' || { echo "NOD_PUBLIC_URL must be an https:// origin" >&2; exit 1; }
+        printf '%s' "$${NOD_AUTH_TOKEN}" | grep -Eq '^[A-Za-z0-9_-]{43,}$$' || { echo "Invalid NOD_AUTH_TOKEN" >&2; exit 1; }
+        printf '%s\n' "$${NOD_GATE_CONF}" | sed -e "s|@ORIGIN@|$${origin}|g" -e "s|@HOST@|$${host}|g" -e "s|@TOKEN@|$${NOD_AUTH_TOKEN}|g" > /tmp/nod.conf
+        printf '%s\n' 'worker_processes 1;' 'error_log /dev/stderr warn;' 'events { worker_connections 1024; }' 'http { access_log off; include /etc/nginx/mime.types; include /tmp/nod.conf; }' > /tmp/nginx.conf
+        exec nginx -g 'daemon off; pid /tmp/nginx.pid;' -c /tmp/nginx.conf
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=700
+      - /var/cache/nginx:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      server:
+        condition: service_started
 
   server:
     image: ghcr.io/aiacos/nod-server:0.10.8@sha256:977c280e02af0927560a7b345b0f9ad7d7245745652b2f9d818fbb9bdf7ac5ca
@@ -17,8 +99,8 @@ services:
       NOD_HOST: 0.0.0.0
       PORT: 4310
       NOD_DATA_ROOT: /var/lib/nod
-      # Nod accepts exactly one origin. Users who open it on another address
-      # (IP, Tailscale, own domain) change NOD_PUBLIC_URL in the app settings.
+      # Nod accepts exactly one origin; the gate service maps every address to
+      # it. Nod also uses it for app and model sign-in callbacks.
       NOD_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:4310
       NOD_AUTH_TOKEN: ${APP_PASSWORD}
       NOD_VAULT_KEY: ${APP_AIACOS_NOD_VAULT_KEY}
