@@ -90,7 +90,7 @@ services:
         condition: service_started
 
   server:
-    image: ghcr.io/aiacos/nod-server:0.10.8@sha256:977c280e02af0927560a7b345b0f9ad7d7245745652b2f9d818fbb9bdf7ac5ca
+    image: ghcr.io/aiacos/nod-server:0.10.9@sha256:82e25091337586e4541cd43f8aba13d5b51bf1a6abfede04b4cf9ab62861a9d5
     restart: on-failure
     init: true
     environment:
@@ -193,7 +193,7 @@ services:
         name: nod-sandbox
         services:
           browser:
-            image: ghcr.io/aiacos/nod-browser:0.10.8@sha256:ef5300768b298b8e653a8f3b3ed8e2391ee4bb2b37664ffe31263b421d8f38af
+            image: ghcr.io/aiacos/nod-browser:0.10.9@sha256:dc2dce8d439cf7ba200aa3b1249eae5ed01df1c5197815aca3cc61fafff6a7b1
             container_name: nod-browser-umbrel
             hostname: nod-browser
             restart: unless-stopped
@@ -216,7 +216,7 @@ services:
               timeout: 3s
               retries: 30
           workspace:
-            image: ghcr.io/aiacos/nod-workspace:0.10.8@sha256:fc02ce51d16503077ebe203f50e6605a1ea00180b42f6ffaf3a133b1702a2ebc
+            image: ghcr.io/aiacos/nod-workspace:0.10.9@sha256:84f522294ec6c0ab2230241c61478abfed19e0cb866f920c26cb9cde52593596
             container_name: nod-workspace-umbrel
             restart: unless-stopped
             init: true
@@ -234,7 +234,7 @@ services:
                 restart: true
             command: ["sleep", "infinity"]
           workspace-network:
-            image: ghcr.io/aiacos/nod-workspace:0.10.8@sha256:fc02ce51d16503077ebe203f50e6605a1ea00180b42f6ffaf3a133b1702a2ebc
+            image: ghcr.io/aiacos/nod-workspace:0.10.9@sha256:84f522294ec6c0ab2230241c61478abfed19e0cb866f920c26cb9cde52593596
             dns: [1.1.1.1, 8.8.8.8]
             user: root
             restart: unless-stopped
@@ -271,7 +271,7 @@ services:
   # `docker exec` into the workspace and browser above. It has no network and
   # listens on a socket that only the server mounts.
   runtime:
-    image: ghcr.io/aiacos/nod-runtime:0.10.8@sha256:550a531aaa1e85170848bf4bd815d88980d657486376af51007c66974cc22199
+    image: ghcr.io/aiacos/nod-runtime:0.10.9@sha256:45e829eb830f41267d7326556d13c4ea2cb1bc432caa89df135a1af1d728ad8c
     restart: on-failure
     init: true
     network_mode: none
