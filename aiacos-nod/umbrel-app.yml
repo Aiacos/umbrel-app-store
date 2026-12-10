@@ -14,9 +14,9 @@ environment:
     note: When true, Nod sends anonymous usage events to n8n. Set to false to turn them off.
 category: ai
 name: Nod
-version: "0.10.11"
+version: "0.10.13"
 tagline: Open source personal agent with its own computer
-icon: https://raw.githubusercontent.com/n8n-io/nod/nod-v0.10.11/public/nod-logo.png
+icon: https://raw.githubusercontent.com/n8n-io/nod/nod-v0.10.13/public/nod-logo.png
 description: >-
   ⚠️ Nod is a research preview from n8n labs. Your Umbrel login signs you in to Nod. Then connect an AI model, such as an OpenAI, Anthropic or OpenRouter key, or a local model through an OpenAI-compatible address.
 
@@ -31,7 +31,7 @@ description: >-
 
 
   Nod needs at least 8 GB of memory. The first start downloads its workspace and browser, about 3 GB, so it takes a few minutes.
-releaseNotes: "Nod 0.10.11. Full release notes: https://github.com/n8n-io/nod/releases/tag/nod-v0.10.11"
+releaseNotes: "Nod 0.10.13. Full release notes: https://github.com/n8n-io/nod/releases/tag/nod-v0.10.13"
 developer: n8n
 website: https://nod.n8n.io
 dependencies: []
