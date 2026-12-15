@@ -1,0 +1,82 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: aiacos-google-workspace-mcp_server_1
+      APP_PORT: 8000
+      # MCP clients such as Claude connect with OAuth bearer tokens and cannot
+      # pass the Umbrel login. The server runs its own OAuth 2.1 sign-in through
+      # your Google account, so every MCP request still needs a valid token.
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: ghcr.io/taylorwilsdon/google_workspace_mcp:2.10.2@sha256:e245aad8ef09e3408eec2e81e81ebbbfecb276edce4bfa49d473b7a6a382ca6f
+    restart: on-failure
+    # Until the Google OAuth client and the public address are set in the app
+    # settings, serve a page that explains them instead of a crash loop.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        url="$${WORKSPACE_EXTERNAL_URL%/}"
+        if [ -z "$${GOOGLE_OAUTH_CLIENT_ID}" ] || [ -z "$${GOOGLE_OAUTH_CLIENT_SECRET}" ] || [ -z "$${url}" ]; then
+          echo "Google Workspace MCP needs GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET and WORKSPACE_EXTERNAL_URL in the app settings in umbrelOS."
+          exec /app/.venv/bin/python -c "$${UMBREL_SETUP_SERVER}"
+        fi
+        export WORKSPACE_EXTERNAL_URL="$${url}"
+        export GOOGLE_OAUTH_REDIRECT_URI="$${url}/oauth2callback"
+        set -- --transport streamable-http
+        if [ -n "$${TOOL_TIER}" ]; then set -- "$$@" --tool-tier "$${TOOL_TIER}"; fi
+        if [ "$${READ_ONLY}" = "true" ]; then set -- "$$@" --read-only; fi
+        # TOOLS is a space-separated list of services, such as "gmail drive calendar".
+        if [ -n "$${TOOLS}" ]; then set -- "$$@" --tools $${TOOLS}; fi
+        exec /app/.venv/bin/python main.py "$$@"
+      # The image's command only becomes $0 of the script above, which is unused.
+    environment:
+      GOOGLE_OAUTH_CLIENT_ID: ""
+      GOOGLE_OAUTH_CLIENT_SECRET: ""
+      WORKSPACE_EXTERNAL_URL: ""
+      TOOL_TIER: ""
+      TOOLS: ""
+      READ_ONLY: "false"
+      # Multi-user OAuth 2.1: each MCP client signs in with Google in the browser.
+      MCP_ENABLE_OAUTH21: "true"
+      # TLS ends at the tunnel or reverse proxy in front of the app, so requests
+      # reach the container over plain HTTP.
+      OAUTHLIB_INSECURE_TRANSPORT: "1"
+      # Keep the login: registered clients, issued tokens and the Google refresh
+      # tokens are stored in the app's data folder, encrypted with a key derived
+      # from the signing key below, so they survive restarts and app updates.
+      GOOGLE_MCP_CREDENTIALS_DIR: /app/store_creds
+      WORKSPACE_MCP_OAUTH_PROXY_STORAGE_BACKEND: disk
+      WORKSPACE_MCP_OAUTH_PROXY_DISK_DIRECTORY: /app/store_creds/oauth-proxy
+      FASTMCP_SERVER_AUTH_GOOGLE_JWT_SIGNING_KEY: ${APP_AIACOS_GOOGLE_WORKSPACE_MCP_JWT_SIGNING_KEY}
+      # Longest lifetimes upstream accepts: 365 days for refresh tokens, which
+      # rotate on every use, and 30 days for access tokens. A client used at
+      # least once a year never has to sign in again.
+      WORKSPACE_MCP_OAUTH_PROXY_REFRESH_TOKEN_EXPIRY_SECONDS: "31536000"
+      WORKSPACE_MCP_OAUTH_PROXY_ACCESS_TOKEN_EXPIRY_SECONDS: "2592000"
+      # Refresh the Google access token 5 minutes before it expires.
+      WORKSPACE_MCP_OAUTH_PROXY_TOKEN_EXPIRY_THRESHOLD_SECONDS: "300"
+      UMBREL_SETUP_SERVER: |
+        import http.server, os
+        page = os.environ["UMBREL_SETUP_PAGE"].encode()
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("content-type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(page)
+            def log_message(self, *args):
+                pass
+        http.server.ThreadingHTTPServer(("", 8000), Handler).serve_forever()
+      UMBREL_SETUP_PAGE: >-
+        <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Google Workspace MCP</title>
+        <style>body{font-family:system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;line-height:1.5;color:#222;background:#fafafa}code{background:#eee;padding:0 .3em;border-radius:4px}</style></head>
+        <body><h1>Finish setting up Google Workspace MCP</h1>
+        <ol><li>Give the app a public HTTPS address, for example with Tailscale Funnel or a Cloudflare Tunnel to port 8009 of your Umbrel. Google only accepts sign-in callbacks on a public domain.</li>
+        <li>In <a href="https://console.cloud.google.com/apis/credentials">Google Cloud Console</a>, create an OAuth client of type <b>Web application</b> and add <code>https://YOUR-ADDRESS/oauth2callback</code> as an authorized redirect URI. Enable the APIs you want to use, such as Gmail, Drive and Calendar.</li>
+        <li>On the <a href="https://console.cloud.google.com/auth/audience">Audience</a> page, set the publishing status to <b>In production</b>. While it is in Testing, Google ends every sign-in after 7 days.</li>
+        <li>In umbrelOS, open this app's settings and fill in <code>GOOGLE_OAUTH_CLIENT_ID</code>, <code>GOOGLE_OAUTH_CLIENT_SECRET</code> and <code>WORKSPACE_EXTERNAL_URL</code>, such as <code>https://umbrel.example.ts.net</code>. Save, and the app restarts.</li>
+        <li>Add <code>https://YOUR-ADDRESS/mcp</code> as a custom connector in Claude, or in another MCP client, and sign in with Google.</li></ol></body></html>
+    volumes:
+      - ${APP_DATA_DIR}/data/store_creds:/app/store_creds

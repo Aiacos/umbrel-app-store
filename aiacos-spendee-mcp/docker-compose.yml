@@ -1,0 +1,50 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: aiacos-spendee-mcp_server_1
+      APP_PORT: 8000
+      # MCP clients such as Claude connect with OAuth bearer tokens and cannot
+      # pass the Umbrel login. The server always runs its own OAuth sign-in,
+      # protected by the password umbrelOS shows for this app.
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: ghcr.io/aiacos/spendee-mcp-server:0.2.0@sha256:3745202480483d28455e375d0330dac3940f50e2ba4b57e4afa075ad9cff1af6
+    restart: on-failure
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HTTP_HOST: 0.0.0.0
+      MCP_HTTP_PORT: "8000"
+      # The endpoint can read your finances, so OAuth is always on here.
+      SPENDEE_MCP_ENABLE_OAUTH: "true"
+      SPENDEE_MCP_OAUTH_PASSWORD: ${APP_PASSWORD}
+      # Placeholder until the public address is set in the app settings: it lets
+      # the server start, but MCP clients need the address they really use.
+      SPENDEE_MCP_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:8771
+      SPENDEE_MCP_OAUTH_CLIENT_ID: ""
+      SPENDEE_MCP_OAUTH_CLIENT_SECRET: ""
+      # Keep the login: the rotated Firebase refresh token for Spendee, and the
+      # clients and tokens of this server's own OAuth, are written to the app's
+      # data folder, so restarts and updates never ask to sign in again.
+      SPENDEE_STATE_DIR: /state
+      SPENDEE_REFRESH_TOKEN: ""
+      SPENDEE_EMAIL: ""
+      SPENDEE_PASSWORD: ""
+      SPENDEE_DEVICE_UUID: ""
+      SPENDEE_PLATFORM: WEB
+      SPENDEE_ENABLE_WRITE_TOOLS: "false"
+      SPENDEE_ENABLE_DELETE_TOOLS: "false"
+      SPENDEE_ENABLE_BUDGET_TOOLS: "true"
+      SPENDEE_ENABLE_SYNC_TOOLS: "false"
+      LOG_LEVEL: INFO
+      LOG_FORMAT: json
+    # The server only needs outbound HTTPS and its state folder.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    volumes:
+      - ${APP_DATA_DIR}/data/state:/state

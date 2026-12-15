@@ -1,0 +1,66 @@
+manifestVersion: 2.0
+id: aiacos-google-workspace-mcp
+storage:
+  dataRoot: data
+environment:
+  - name: GOOGLE_OAUTH_CLIENT_ID
+    services: [server]
+    note: Client ID of an OAuth client of type Web application, from Google Cloud Console > APIs & Services > Credentials.
+  - name: GOOGLE_OAUTH_CLIENT_SECRET
+    services: [server]
+    note: Client secret of the same OAuth client.
+  - name: WORKSPACE_EXTERNAL_URL
+    services: [server]
+    note: The public https:// address of this app, with no path, such as https://umbrel.example.ts.net from Tailscale Funnel or a Cloudflare Tunnel to port 8009. Add this address followed by /oauth2callback as an authorized redirect URI of the OAuth client.
+  - name: TOOL_TIER
+    services: [server]
+    options: ["core", "extended", "complete"]
+    note: Optional. Load only the core, extended or complete set of tools. Leave empty to load every tool.
+  - name: TOOLS
+    services: [server]
+    note: Optional. Space-separated Google services to enable, such as "gmail drive calendar docs sheets". Leave empty for all of them.
+  - name: READ_ONLY
+    services: [server]
+    default: "false"
+    options: ["true", "false"]
+    note: When true, the server asks Google only for read-only scopes and hides every tool that changes data.
+category: ai
+name: Google Workspace MCP
+version: "2.10.2"
+tagline: Gmail, Drive, Calendar, Docs and more for Claude and other AI agents
+icon: https://raw.githubusercontent.com/taylorwilsdon/google_workspace_mcp/v2.10.2/assets/logo.png
+description: >-
+  ⚠️ This app needs your own Google Cloud OAuth client and a public HTTPS address, such as Tailscale Funnel or a Cloudflare Tunnel. Until both are set, the app shows a setup page with the steps.
+
+
+  Google Workspace MCP is a Model Context Protocol server that lets AI assistants such as Claude work with your Gmail, Google Drive, Calendar, Docs, Sheets, Slides, Forms, Chat, Tasks, Contacts and Apps Script. Each MCP client signs in with your Google account through OAuth 2.1 in the browser, and the server calls the Google APIs on your behalf.
+
+
+  Setup:
+
+  - In Google Cloud Console, create an OAuth client of type Web application, with https://YOUR-ADDRESS/oauth2callback as an authorized redirect URI, and enable the APIs you want to use.
+
+  - On the Audience page of the Google Auth Platform, set the publishing status to In production. While it is in Testing, Google ends every sign-in after 7 days, whatever this app does.
+
+  - In this app's settings in umbrelOS, enter the client ID, the client secret and your public address in WORKSPACE_EXTERNAL_URL.
+
+  - In Claude, add https://YOUR-ADDRESS/mcp as a custom connector and sign in with Google.
+
+
+  Staying signed in: this package keeps the login across restarts and updates. Registered clients, issued tokens and the Google refresh tokens are stored encrypted in the app's data folder, with a signing key unique to your Umbrel. The server issues refresh tokens with the longest lifetime it allows, 365 days, renewed on every use, so a client used at least once a year never has to sign in again.
+
+
+  The app is reachable without the Umbrel login, because MCP clients cannot pass it. Every MCP request needs a token from the Google sign-in. Not affiliated with Google.
+releaseNotes: ""
+developer: Taylor Wilsdon
+website: https://workspacemcp.com
+dependencies: []
+repo: https://github.com/taylorwilsdon/google_workspace_mcp
+support: https://github.com/taylorwilsdon/google_workspace_mcp/issues
+port: 8009
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Aiacos
+submission: https://github.com/Aiacos/umbrel-app-store

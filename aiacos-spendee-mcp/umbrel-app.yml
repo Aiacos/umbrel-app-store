@@ -1,0 +1,86 @@
+manifestVersion: 2.0
+id: aiacos-spendee-mcp
+storage:
+  dataRoot: data
+environment:
+  - name: SPENDEE_MCP_PUBLIC_URL
+    services: [server]
+    default: https://umbrel.local:8771
+    note: The exact https:// address MCP clients use to reach this app, with no path, such as https://umbrel.example.ts.net from Tailscale Funnel or a Cloudflare Tunnel to port 8771. The sign-in flow fails if it differs from the real address.
+  - name: SPENDEE_REFRESH_TOKEN
+    services: [server]
+    note: For Spendee accounts that sign in with Google, Apple or Facebook. A Firebase refresh token captured once from a logged-in browser with scripts/capture_token.py from the project repository. The server renews it by itself from then on.
+  - name: SPENDEE_EMAIL
+    services: [server]
+    note: For Spendee accounts with a password. With SPENDEE_PASSWORD, the server signs in to Spendee by itself.
+  - name: SPENDEE_PASSWORD
+    services: [server]
+    note: Your Spendee password, used with SPENDEE_EMAIL.
+  - name: SPENDEE_DEVICE_UUID
+    services: [server]
+    note: The Device-Uuid header of the Spendee web app, captured together with the refresh token. Spendee rejects requests without a client identity.
+  - name: SPENDEE_MCP_OAUTH_CLIENT_ID
+    services: [server]
+    note: Optional. A client ID of your choice, for MCP clients that ask for one instead of registering themselves. Set it together with SPENDEE_MCP_OAUTH_CLIENT_SECRET and enter both in Claude's advanced connector settings.
+  - name: SPENDEE_MCP_OAUTH_CLIENT_SECRET
+    services: [server]
+    note: Optional. A long random client secret, used with SPENDEE_MCP_OAUTH_CLIENT_ID.
+  - name: SPENDEE_ENABLE_WRITE_TOOLS
+    services: [server]
+    default: "false"
+    options: ["true", "false"]
+    note: When true, the AI can create and edit transactions.
+  - name: SPENDEE_ENABLE_DELETE_TOOLS
+    services: [server]
+    default: "false"
+    options: ["true", "false"]
+    note: When true, the AI can delete transactions.
+  - name: SPENDEE_ENABLE_BUDGET_TOOLS
+    services: [server]
+    default: "true"
+    options: ["true", "false"]
+    note: When true, the AI can read your budgets.
+  - name: SPENDEE_ENABLE_SYNC_TOOLS
+    services: [server]
+    default: "false"
+    options: ["true", "false"]
+    note: When true, the AI can ask Spendee to sync your connected bank accounts.
+category: finance
+name: Spendee MCP
+version: "0.2.0"
+tagline: Your Spendee wallets, transactions and budgets for Claude and other AI agents
+icon: https://raw.githubusercontent.com/Aiacos/umbrel-app-store/main/docs/icons/spendee-mcp.png
+description: >-
+  ⚠️ Unofficial. Spendee publishes no API, so this server uses the same endpoints as the Spendee web app, and a change on their side can break it.
+
+
+  Spendee MCP is a Model Context Protocol server that lets AI assistants such as Claude read your Spendee wallets, categories, transactions and budgets. Writing and deleting transactions and syncing bank accounts are off by default and can be turned on in the app's settings.
+
+
+  Setup:
+
+  - Give the app a public HTTPS address, such as Tailscale Funnel or a Cloudflare Tunnel to port 8771, and enter it in SPENDEE_MCP_PUBLIC_URL in the app's settings.
+
+  - Connect your Spendee account: SPENDEE_EMAIL and SPENDEE_PASSWORD if your account has a password, or SPENDEE_REFRESH_TOKEN and SPENDEE_DEVICE_UUID if you sign in with Google, Apple or Facebook. The project README explains how to capture them once with scripts/capture_token.py.
+
+  - In Claude, add https://YOUR-ADDRESS/mcp as a custom connector. On the sign-in page, enter the password umbrelOS shows for this app.
+
+
+  Staying signed in: Spendee's refresh token is renewed by the server and the newest one is saved in the app's data folder, so it survives restarts and updates. This server's own OAuth refresh tokens never expire, and an expired access token no longer takes its refresh token with it, so Claude stays connected without signing in again.
+
+
+  The app is reachable without the Umbrel login, because MCP clients cannot pass it; every MCP request needs a token from the sign-in page. Not affiliated with Spendee.
+releaseNotes: ""
+developer: Aiacos
+website: https://github.com/Aiacos/spendee-mcp-server
+dependencies: []
+repo: https://github.com/Aiacos/spendee-mcp-server
+support: https://github.com/Aiacos/spendee-mcp-server/issues
+port: 8771
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+deterministicPassword: true
+submitter: Aiacos
+submission: https://github.com/Aiacos/umbrel-app-store

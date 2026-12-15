@@ -42,3 +42,26 @@ to each new release.
 Foundry is commercial software: you need a license from foundryvtt.com. After installing, enter your
 foundryvtt.com username and password and choose an admin password in the app's settings in
 umbrelOS; Foundry is downloaded from your account on the next start.
+
+## MCP servers for Claude
+
+Two [Model Context Protocol](https://modelcontextprotocol.io) servers, to add as custom connectors in
+Claude or in another MCP client. Both are meant to be reached from the internet through a public
+HTTPS address, such as Tailscale Funnel or a Cloudflare Tunnel to the app's port, and enter that
+address in the app's settings. They skip the Umbrel login, which MCP clients cannot pass, and run
+their own OAuth sign-in instead.
+
+Both keep the login across restarts and updates: their OAuth state lives in the app's data folder,
+and the refresh tokens they issue are long-lived and renewed on use.
+
+| App | Port | Sign-in | Image |
+| --- | --- | --- | --- |
+| Google Workspace MCP | 8009 | your Google account, through your own Google Cloud OAuth client | [taylorwilsdon/google_workspace_mcp](https://github.com/taylorwilsdon/google_workspace_mcp), bumped daily to each release |
+| Spendee MCP | 8771 | the password umbrelOS shows for the app | [Aiacos/spendee-mcp-server](https://github.com/Aiacos/spendee-mcp-server), bumped daily to each tag |
+
+For Google Workspace MCP, set the OAuth app to **In production** in Google Cloud Console: while it is
+in Testing, Google ends every sign-in after 7 days. Until the OAuth client and the public address
+are set, the app shows a page with the setup steps.
+
+Spendee MCP is unofficial and uses the endpoints of the Spendee web app. Reading is on by default;
+writing, deleting and bank sync are off until you turn them on in the app's settings.
