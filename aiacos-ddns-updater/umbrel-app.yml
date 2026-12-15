@@ -34,8 +34,9 @@ environment:
     note: Token of the record set field by field, for providers that use one, such as Cloudflare or DuckDNS.
   - name: DDNS_RECORD_IP_VERSION
     services: [config]
+    default: ipv4 or ipv6
     options: ["ipv4 or ipv6", "ipv4", "ipv6"]
-    note: IP version of the record set field by field. Leave empty for both. Any other field of the provider can be added as a custom environment variable of the config service, named DDNS_RECORD_ followed by the field name, such as DDNS_RECORD_ZONE_IDENTIFIER.
+    note: IP version of the record set field by field. Any other field of the provider can be added as a custom environment variable of the config service, named DDNS_RECORD_ followed by the field name, such as DDNS_RECORD_ZONE_IDENTIFIER.
   - name: PERIOD
     services: [server]
     default: 5m
