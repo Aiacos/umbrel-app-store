@@ -2,44 +2,75 @@ manifestVersion: 2.0
 id: aiacos-ddns-updater
 storage:
   dataRoot: data
+folderAccess:
+  - id: config
+    name: Configuration
+    note: Connect a folder, such as Home/DDNS Updater, to edit config.json, the upstream configuration file, with the Files app, then restart the app. An empty folder gets an empty config.json. Leave unconnected to keep it in the app's own storage.
+    mounts:
+      - service: config
+        targetPath: /updater/data
+      - service: server
+        targetPath: /updater/data
 environment:
   - name: CONFIG
-    services:
-      - server
+    services: [config]
     note: >-
-      Your records as one line of JSON, for example {"settings":[{"provider":"duckdns","domain":"sub.duckdns.org","token":"..."}]}.
-      The fields of each provider are listed at https://github.com/qdm12/ddns-updater#configuration.
-      When valid, it is saved to the app's data/config.json, so clearing this field later keeps the last records;
-      set it to {"settings":[]} to remove them. It holds your provider credentials.
+      Optional. Records as one line of JSON, such as {"settings":[{"provider":"duckdns","domain":"sub.duckdns.org","token":"..."}]}.
+      Added to those in config.json, which is never overwritten. Provider fields: https://github.com/qdm12/ddns-updater#configuration
+  - name: DDNS_RECORD_PROVIDER
+    services: [config]
+    note: Optional. One record set field by field instead of JSON. Its provider, such as cloudflare, duckdns, dynu or porkbun. The record is added only when this is set.
+  - name: DDNS_RECORD_DOMAIN
+    services: [config]
+    note: Domain of the record set field by field, such as home.example.com or *.example.com.
+  - name: DDNS_RECORD_USERNAME
+    services: [config]
+    note: Username of the record set field by field, for providers that use one, such as Dynu or No-IP.
+  - name: DDNS_RECORD_PASSWORD
+    services: [config]
+    note: Password of the record set field by field, for providers that use one.
+  - name: DDNS_RECORD_TOKEN
+    services: [config]
+    note: Token of the record set field by field, for providers that use one, such as Cloudflare or DuckDNS.
+  - name: DDNS_RECORD_IP_VERSION
+    services: [config]
+    options: ["ipv4 or ipv6", "ipv4", "ipv6"]
+    note: IP version of the record set field by field. Leave empty for both. Any other field of the provider can be added as a custom environment variable of the config service, named DDNS_RECORD_ followed by the field name, such as DDNS_RECORD_ZONE_IDENTIFIER.
   - name: PERIOD
-    services:
-      - server
+    services: [server]
     default: 5m
     note: How often the public IP address is checked, such as 5m or 1h.
+  - name: UPDATE_COOLDOWN_PERIOD
+    services: [server]
+    default: 5m
+    note: Minimum time between two updates of the same record.
   - name: TZ
-    services:
-      - server
+    services: [server]
     note: IANA time zone used for the times shown in the web UI, such as Europe/Rome or America/New_York.
   - name: SHOUTRRR_ADDRESSES
-    services:
-      - server
+    services: [server]
     note: >-
       Optional. Comma-separated Shoutrrr URLs to be notified of updates and errors, such as telegram://token@telegram?chats=123.
       Supported services are listed at https://containrrr.dev/shoutrrr/services/overview/.
+  - name: BACKUP_PERIOD
+    services: [server]
+    default: "0"
+    note: Set a period such as 72h to save zip backups of config.json and updates.json in the data folder. 0 turns backups off.
+  - name: LOG_LEVEL
+    services: [server]
+    default: info
+    options: ["debug", "info", "warning", "error"]
+    note: How much DDNS Updater writes to its log.
 category: networking
 name: DDNS Updater
 version: "2.10.0"
 tagline: Keep your DNS records pointed at your home IP address
 icon: https://raw.githubusercontent.com/qdm12/ddns-updater/master/readme/ddnsgopher.svg
 description: >-
-  ⚠️ After installing, open the app's settings in umbrelOS and set CONFIG to your records as one line of JSON
-  (the fields of each provider are in the upstream documentation). The web UI then lists every record,
-  its current IP address and the result of the last update.
+  ⚠️ After installing, add your records in any of three ways, which can be combined: in config.json, the upstream configuration file; as one line of JSON in CONFIG in the app's settings in umbrelOS; or one record field by field with the DDNS_RECORD_* settings. The web UI then lists every record, its current IP address and the result of the last update.
 
 
-  DDNS Updater is a lightweight program that keeps DNS A and AAAA records updated for multiple DNS providers.
-  It checks your public IP address periodically and updates the records only when the address changes,
-  so a home server stays reachable at the same domain name.
+  DDNS Updater is a lightweight program that keeps DNS A and AAAA records updated for multiple DNS providers. It checks your public IP address periodically and updates the records only when the address changes, so a home server stays reachable at the same domain name.
 
 
   - More than 50 providers, including Cloudflare, DuckDNS, Dynu, GoDaddy, Namecheap, No-IP, OVH, Porkbun and Route 53
@@ -49,6 +80,9 @@ description: >-
   - A web UI showing each record, its IP address history and update status
 
   - Optional notifications through Shoutrrr (Discord, Telegram, email and more), set with SHOUTRRR_ADDRESSES in the app's settings
+
+
+  Configuration: at every start, the app combines config.json, CONFIG and the DDNS_RECORD_* settings into the configuration DDNS Updater reads. config.json is never overwritten, so your edits to it are kept. When the same record (provider, domain, host and IP version) is in more than one place, the DDNS_RECORD_* settings win over CONFIG, which wins over config.json. To edit config.json with the Files app, connect a folder under Configuration in the app's settings, then restart the app after each change.
 releaseNotes: ""
 developer: Quentin McGaw
 website: https://github.com/qdm12/ddns-updater
@@ -58,6 +92,8 @@ support: https://github.com/qdm12/ddns-updater/discussions
 port: 8007
 gallery: []
 path: ""
+backupIgnore:
+  - data/runtime/*
 defaultUsername: ""
 defaultPassword: ""
 submitter: Aiacos

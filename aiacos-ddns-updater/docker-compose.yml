@@ -4,11 +4,87 @@ services:
       APP_HOST: aiacos-ddns-updater_server_1
       APP_PORT: 8000
 
+  # Builds the configuration DDNS Updater reads, at every start of the app, from:
+  #   1. data/config.json, the upstream configuration file, which is never rewritten;
+  #   2. CONFIG, records as one line of JSON from the app settings in umbrelOS;
+  #   3. DDNS_RECORD_* settings, one record set field by field in umbrelOS.
+  # When the same record (provider, domain, host and IP version) appears in more
+  # than one source, the later source wins.
+  config:
+    image: mikefarah/yq:4.55.1@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        file=/updater/data/config.json
+        out=/updater/runtime/config.json
+        work=/tmp/ddns-config
+        mkdir -p "$${work}"
+        if [ ! -s "$${file}" ]; then
+          printf '{\n  "settings": []\n}\n' > "$${file}"
+          echo "Created an empty $${file}: add records there or in the app settings in umbrelOS."
+        fi
+        if ! yq -p json -o json '.settings // []' "$${file}" > "$${work}/file.json"; then
+          echo "ERROR: $${file} is not valid JSON." >&2
+          exit 1
+        fi
+        printf '[]' > "$${work}/env.json"
+        if [ -n "$${CONFIG:-}" ]; then
+          if ! printf '%s' "$${CONFIG}" | yq -p json -o json '.settings // []' > "$${work}/env.json"; then
+            echo "ERROR: CONFIG in the app settings is not valid JSON." >&2
+            exit 1
+          fi
+        fi
+        # One record from the DDNS_RECORD_* settings: DDNS_RECORD_PROVIDER becomes
+        # "provider", DDNS_RECORD_IP_VERSION becomes "ip_version", and so on. Values
+        # such as true or 300 become JSON booleans and numbers, except in
+        # credentials (password, token, key...), which stay strings.
+        printf '{}' > "$${work}/record.json"
+        env > "$${work}/env.txt"
+        while IFS= read -r line; do
+          case "$${line}" in
+            DDNS_RECORD_*=?*)
+              key="$${line%%=*}"
+              K="$${key#DDNS_RECORD_}" V="$${line#*=}" yq -i -p json -o json '(strenv(K) | downcase) as $$k | .[$$k] = (if (strenv(V) | test("^(true|false|[0-9]+)$$")) and ($$k | test("password|token|key|secret|user|email") | not) then (strenv(V) | from_yaml) else strenv(V) end)' "$${work}/record.json"
+              ;;
+          esac
+        done < "$${work}/env.txt"
+        if [ "$$(yq -p json -o yaml '.provider // ""' "$${work}/record.json")" != "" ]; then
+          yq -p json -o json '[.]' "$${work}/record.json" > "$${work}/ui.json"
+        else
+          printf '[]' > "$${work}/ui.json"
+        fi
+        yq eval-all -p json -o json '
+          . as $$list ireduce ([]; . + $$list)
+          | reverse
+          | unique_by((.provider // "") + "|" + (.domain // "") + "|" + (.host // .owner // "@") + "|" + (.ip_version // ""))
+          | reverse
+          | {"settings": .}
+        ' "$${work}/file.json" "$${work}/env.json" "$${work}/ui.json" > "$${out}.tmp"
+        mv "$${out}.tmp" "$${out}"
+        echo "DDNS Updater configuration: $$(yq -p json -o yaml '.settings | length' "$${out}") record(s): $$(yq -p json -o yaml 'length' "$${work}/file.json") from config.json, $$(yq -p json -o yaml 'length' "$${work}/env.json") from CONFIG, $$(yq -p json -o yaml 'length' "$${work}/ui.json") from the DDNS_RECORD_* settings."
+    environment:
+      CONFIG: ""
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/updater/data
+      - ${APP_DATA_DIR}/data/runtime:/updater/runtime
+
   server:
     image: qmcgaw/ddns-updater:v2.10.0@sha256:3e2aa558946b5a293def4d73008fa4651c072b2c12932cecd02126fb23979831
     restart: on-failure
-    # The image runs as 1000:1000, the owner of the app data folder. CONFIG from
-    # the app settings is saved to data/config.json, so the records are kept
-    # across restarts and updates.
+    depends_on:
+      config:
+        condition: service_completed_successfully
+    environment:
+      # Read the merged configuration. CONFIG stays empty here: upstream would
+      # otherwise ignore config.json and overwrite it with CONFIG.
+      CONFIG: ""
+      CONFIG_FILEPATH: /updater/runtime/config.json
+      # updates.json, the history of IP addresses, and backups stay with config.json.
+      DATADIR: /updater/data
+    # The image runs as 1000:1000, the owner of the app data folders.
     volumes:
-      - ${APP_DATA_DIR}/data:/updater/data
+      - ${APP_DATA_DIR}/data/config:/updater/data
+      - ${APP_DATA_DIR}/data/runtime:/updater/runtime

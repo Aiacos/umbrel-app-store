@@ -74,6 +74,14 @@ showing each record and its update history. It is the same package as the one pr
 official Umbrel App Store ([getumbrel/umbrel-apps#6284](https://github.com/getumbrel/umbrel-apps/pull/6284)),
 and a workflow bumps it to each upstream release.
 
-After installing, set `CONFIG` in the app's settings to your records as one line of JSON, for example
-`{"settings":[{"provider":"duckdns","domain":"sub.duckdns.org","token":"..."}]}`. It is saved to the
-app's data folder, so clearing the field later keeps the last records.
+Records can be set in three ways, which can be combined:
+
+- **`config.json`**, the upstream configuration file. Connect a folder under *Configuration* in the
+  app's settings to edit it with the Files app, then restart the app. It is never overwritten.
+- **`CONFIG`** in the app's settings: records as one line of JSON, such as
+  `{"settings":[{"provider":"duckdns","domain":"sub.duckdns.org","token":"..."}]}`.
+- **`DDNS_RECORD_*`** in the app's settings: one record field by field (provider, domain, token, ...).
+
+At every start a small `config` service merges them into the configuration DDNS Updater reads. A
+record with the same provider, domain, host and IP version is taken from `DDNS_RECORD_*` first, then
+`CONFIG`, then `config.json`. Invalid JSON stops the app from starting, with the reason in its logs.
