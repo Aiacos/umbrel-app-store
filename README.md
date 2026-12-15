@@ -65,3 +65,15 @@ are set, the app shows a page with the setup steps.
 
 Spendee MCP is unofficial and uses the endpoints of the Spendee web app. Reading is on by default;
 writing, deleting and bank sync are off until you turn them on in the app's settings.
+
+## DDNS Updater
+
+[DDNS Updater](https://github.com/qdm12/ddns-updater) keeps DNS records pointed at your home IP
+address, for more than 50 providers such as Cloudflare, DuckDNS, Dynu and Porkbun, with a web UI
+showing each record and its update history. It is the same package as the one proposed to the
+official Umbrel App Store ([getumbrel/umbrel-apps#6284](https://github.com/getumbrel/umbrel-apps/pull/6284)),
+and a workflow bumps it to each upstream release.
+
+After installing, set `CONFIG` in the app's settings to your records as one line of JSON, for example
+`{"settings":[{"provider":"duckdns","domain":"sub.duckdns.org","token":"..."}]}`. It is saved to the
+app's data folder, so clearing the field later keeps the last records.
