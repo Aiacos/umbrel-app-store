@@ -1,0 +1,69 @@
+name: Update LinkedIn MCP
+
+# Checks stickerdaniel/linkedin-mcp-server every day and bumps aiacos-linkedin-mcp
+# to its latest
+# stable release, so umbrelOS offers the update to installed apps.
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "LinkedIn MCP release to package, such as 4.32.0 (default: latest)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-update
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Bump the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          app=aiacos-linkedin-mcp
+          image=stickerdaniel/linkedin-mcp-server
+
+          release="v${VERSION#v}"
+          [ -n "${VERSION}" ] || release="$(gh release view --repo stickerdaniel/linkedin-mcp-server --json tagName --jq .tagName)"
+          version="${release#v}"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected release tag: ${release}" >&2; exit 1; }
+
+          current="$(sed -n 's/^version: "\(.*\)"$/\1/p' "${app}/umbrel-app.yml")"
+          echo "Packaged: ${current}, latest: ${version}"
+          if [[ "$(printf '%s\n%s\n' "${current}" "${version}" | sort -V | tail -n 1)" == "${current}" ]]; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          raw="$(docker buildx imagetools inspect --raw "${image}:${version}")"
+          for arch in amd64 arm64; do
+            jq -e --arg a "${arch}" '[.manifests[]?.platform | select(.os == "linux" and .architecture == $a)] | length > 0' <<<"${raw}" >/dev/null \
+              || { echo "${image}:${version} has no linux/${arch} image" >&2; exit 1; }
+          done
+          digest="$(docker buildx imagetools inspect "${image}:${version}" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Could not read the index digest" >&2; exit 1; }
+
+          sed -i -E "s|(image: ${image}:)[0-9.]+@sha256:[0-9a-f]+|\1${version}@${digest}|" "${app}/docker-compose.yml"
+          [ "$(grep -c "image: ${image}:${version}@${digest}" "${app}/docker-compose.yml")" = 2 ] || { echo "Expected two ${image} references" >&2; exit 1; }
+          sed -i -E "s|^version: \".*\"$|version: \"${version}\"|" "${app}/umbrel-app.yml"
+          sed -i -E "s|(stickerdaniel/linkedin-mcp-server/)v[0-9.]+(/assets/)|\1${release}\2|" "${app}/umbrel-app.yml"
+          notes="LinkedIn MCP ${version}. Full release notes: https://github.com/stickerdaniel/linkedin-mcp-server/releases/tag/${release}"
+          sed -i -E "s|^releaseNotes: .*$|releaseNotes: \"${notes}\"|" "${app}/umbrel-app.yml"
+          git --no-pager diff
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update LinkedIn MCP to ${version}"
+          git pull --rebase
+          git push

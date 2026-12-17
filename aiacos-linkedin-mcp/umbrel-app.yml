@@ -1,0 +1,50 @@
+manifestVersion: 2.0
+id: aiacos-linkedin-mcp
+storage:
+  dataRoot: data
+environment:
+  - name: LINKEDIN_MCP_PUBLIC_URL
+    services: [auth, login]
+    default: https://umbrel.local:8774
+    note: The exact https:// address MCP clients use to reach this app, with no path, such as https://umbrel.example.ts.net from Tailscale Funnel or a Cloudflare Tunnel to port 8774. The OAuth sign-in fails if it differs from the real address.
+category: ai
+name: LinkedIn MCP
+version: "4.32.0"
+tagline: Give Claude and other AI agents access to your LinkedIn account
+icon: https://raw.githubusercontent.com/stickerdaniel/linkedin-mcp-server/v4.32.0/assets/icons/icon.png
+description: >-
+  ⚠️ Unofficial. This server uses LinkedIn through a real Chromium browser signed in to your account, not an official API. LinkedIn's terms do not allow automated access, so use it sparingly and at your own risk: your account can be restricted. Not affiliated with LinkedIn or Microsoft.
+
+
+  LinkedIn MCP is a Model Context Protocol server that lets AI assistants such as Claude read profiles, research companies and their employees, search and save jobs, read your feed, search posts and manage your inbox and connection requests. Messages, connection requests and job applications are sent only after you confirm them in the chat.
+
+
+  Setup:
+
+
+  - Open the app and click "Sign in to LinkedIn". A LinkedIn sign-in page opens in a browser that runs on your Umbrel: sign in and complete any check LinkedIn asks for. The session is saved in the app's data folder.
+
+
+  - Give the app a public HTTPS address, such as Tailscale Funnel or a Cloudflare Tunnel to port 8774, and enter it in LINKEDIN_MCP_PUBLIC_URL in the app's settings.
+
+
+  - In Claude, add https://YOUR-ADDRESS/mcp as a custom connector. On the sign-in page, enter the password umbrelOS shows for this app.
+
+
+  LinkedIn sessions expire from time to time. When the tools ask you to sign in again, open the app and repeat the first step.
+
+
+  The MCP endpoint is reachable without the Umbrel login, because MCP clients cannot pass it; every MCP request needs a token from the sign-in page, which asks for the app password. The setup page and the sign-in browser keep the Umbrel login.
+releaseNotes: ""
+developer: Daniel Sticker
+website: https://github.com/stickerdaniel/linkedin-mcp-server
+dependencies: []
+repo: https://github.com/stickerdaniel/linkedin-mcp-server
+support: https://github.com/stickerdaniel/linkedin-mcp-server/issues
+port: 8774
+gallery: []
+path: ""
+defaultUsername: ""
+deterministicPassword: true
+submitter: Aiacos
+submission: https://github.com/Aiacos/umbrel-app-store
