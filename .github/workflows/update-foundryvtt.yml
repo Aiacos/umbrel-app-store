@@ -45,7 +45,18 @@ jobs:
             exit 0
           fi
 
-          raw="$(docker buildx imagetools inspect --raw "${image}:${tag}")"
+          # felddy tags the GitHub release before the image is pushed, and a
+          # failed publish can leave the tag without an image for days. On a
+          # scheduled run, wait for it instead of failing; a version asked for
+          # by hand, or any other registry error, still fails.
+          if ! raw="$(docker buildx imagetools inspect --raw "${image}:${tag}" 2>/tmp/inspect.err)"; then
+            if [ -z "${VERSION}" ] && grep -q "not found" /tmp/inspect.err; then
+              echo "::warning::${image}:${tag} is not on the registry yet; keeping ${current} and retrying on the next run."
+              exit 0
+            fi
+            cat /tmp/inspect.err >&2
+            exit 1
+          fi
           for arch in amd64 arm64; do
             jq -e --arg a "${arch}" '[.manifests[]?.platform | select(.os == "linux" and .architecture == $a)] | length > 0' <<<"${raw}" >/dev/null \
               || { echo "${image}:${tag} has no linux/${arch} image" >&2; exit 1; }
