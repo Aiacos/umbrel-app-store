@@ -100,7 +100,7 @@ services:
   # network, and drives Chromium with the LinkedIn session saved in
   # data/linkedin.
   server:
-    image: stickerdaniel/linkedin-mcp-server:4.32.0@sha256:0f6df321f19be91454a665dcf858bfa557a36564bbae68b929ad2660e3d0c9ee
+    image: stickerdaniel/linkedin-mcp-server:4.33.0@sha256:b4b118a18dbeb69799241e578196acf83bd1ba7d907192b61f77abf93e61a1f3
     restart: on-failure
     network_mode: service:auth
     shm_size: 1gb
@@ -127,7 +127,7 @@ services:
   # Setup page: session status, and upstream's `--login --login-viewer`, a
   # Chromium on a virtual display shown in the browser with noVNC.
   login:
-    image: stickerdaniel/linkedin-mcp-server:4.32.0@sha256:0f6df321f19be91454a665dcf858bfa557a36564bbae68b929ad2660e3d0c9ee
+    image: stickerdaniel/linkedin-mcp-server:4.33.0@sha256:b4b118a18dbeb69799241e578196acf83bd1ba7d907192b61f77abf93e61a1f3
     restart: on-failure
     shm_size: 1gb
     environment:
