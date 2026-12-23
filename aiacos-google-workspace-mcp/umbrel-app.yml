@@ -26,9 +26,9 @@ environment:
     note: When true, the server asks Google only for read-only scopes and hides every tool that changes data.
 category: ai
 name: Google Workspace MCP
-version: "2.10.2"
+version: "2.11.0"
 tagline: Gmail, Drive, Calendar, Docs and more for Claude and other AI agents
-icon: https://raw.githubusercontent.com/taylorwilsdon/google_workspace_mcp/v2.10.2/assets/logo.png
+icon: https://raw.githubusercontent.com/taylorwilsdon/google_workspace_mcp/v2.11.0/assets/logo.png
 description: >-
   ⚠️ This app needs your own Google Cloud OAuth client and a public HTTPS address, such as Tailscale Funnel or a Cloudflare Tunnel. Until both are set, the app shows a setup page with the steps.
 
@@ -51,7 +51,7 @@ description: >-
 
 
   The app is reachable without the Umbrel login, because MCP clients cannot pass it. Every MCP request needs a token from the Google sign-in. Not affiliated with Google.
-releaseNotes: ""
+releaseNotes: "Google Workspace MCP 2.11.0. Full release notes: https://github.com/taylorwilsdon/google_workspace_mcp/releases/tag/v2.11.0"
 developer: Taylor Wilsdon
 website: https://workspacemcp.com
 dependencies: []

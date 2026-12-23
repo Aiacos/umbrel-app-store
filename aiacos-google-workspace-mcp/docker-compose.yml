@@ -9,7 +9,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: ghcr.io/taylorwilsdon/google_workspace_mcp:2.10.2@sha256:e245aad8ef09e3408eec2e81e81ebbbfecb276edce4bfa49d473b7a6a382ca6f
+    image: ghcr.io/taylorwilsdon/google_workspace_mcp:2.11.0@sha256:202480443cd21a1e980f490617426cfc8f84825d5bd4bc738271bb5587ec9c8c
     restart: on-failure
     # Until the Google OAuth client and the public address are set in the app
     # settings, serve a page that explains them instead of a crash loop.
