@@ -43,6 +43,21 @@ Foundry is commercial software: you need a license from foundryvtt.com. After in
 foundryvtt.com username and password and choose an admin password in the app's settings in
 umbrelOS; Foundry is downloaded from your account on the next start.
 
+## HAProxy
+
+[HAProxy](https://www.haproxy.org) as a front door for the ports you open on your router: it reads
+the name each connection asks for and sends it on, for example some names to Nginx Proxy Manager on
+this Umbrel and the rest to another server on your network. HTTPS can be passed through by its TLS
+name (SNI) without decrypting it, so the certificates stay on the servers behind it. The same
+package is proposed to the official Umbrel App Store.
+
+HAProxy listens on port 28080 for HTTP and 28443 for HTTPS: forward your router's ports 80 and 443
+to them. Other apps' ports on this Umbrel are reachable from it as `host.docker.internal:PORT`. The
+app's page, behind the Umbrel login, shows each frontend, backend and server with its state, and
+edits the configuration: saving reloads HAProxy without dropping connections, and a configuration
+that HAProxy rejects is not applied, with its errors shown. A workflow bumps the app to each new
+patch release of the 3.4 LTS branch.
+
 ## MCP servers for Claude
 
 Three [Model Context Protocol](https://modelcontextprotocol.io) servers, to add as custom connectors in

@@ -1,0 +1,70 @@
+name: Update HAProxy
+
+# Checks the official haproxy image every day and bumps aiacos-haproxy to the
+# latest patch release of the 3.4 LTS branch, so umbrelOS offers the update.
+
+on:
+  schedule:
+    - cron: "47 5 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "HAProxy release to package, such as 3.4.11 (default: latest 3.4.x)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-update
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Bump the package
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          app=aiacos-haproxy
+          image=haproxy
+          branch=3.4
+
+          version="${VERSION}"
+          if [ -z "${version}" ]; then
+            version="$(curl -fsSL "https://hub.docker.com/v2/repositories/library/haproxy/tags?page_size=100&name=${branch}." \
+              | jq -r '.results[].name' | grep -E "^${branch//./\\.}\.[0-9]+-alpine$" | sed 's/-alpine$//' | sort -V | tail -n 1)"
+          fi
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected version: ${version}" >&2; exit 1; }
+          tag="${version}-alpine"
+
+          current="$(sed -n 's/^version: "\(.*\)"$/\1/p' "${app}/umbrel-app.yml")"
+          echo "Packaged: ${current}, latest: ${version}"
+          if [[ "$(printf '%s\n%s\n' "${current}" "${version}" | sort -V | tail -n 1)" == "${current}" ]]; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          raw="$(docker buildx imagetools inspect --raw "${image}:${tag}")"
+          for arch in amd64 arm64; do
+            jq -e --arg a "${arch}" '[.manifests[]?.platform | select(.os == "linux" and .architecture == $a)] | length > 0' <<<"${raw}" >/dev/null \
+              || { echo "${image}:${tag} has no linux/${arch} image" >&2; exit 1; }
+          done
+          digest="$(docker buildx imagetools inspect "${image}:${tag}" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Could not read the index digest" >&2; exit 1; }
+
+          sed -i -E "s|(image: ${image}:)[0-9.]+-alpine@sha256:[0-9a-f]+|\1${tag}@${digest}|" "${app}/docker-compose.yml"
+          sed -i -E "s|^version: \".*\"$|version: \"${version}\"|" "${app}/umbrel-app.yml"
+          notes="HAProxy ${version}. Changes: https://www.haproxy.org/download/${branch}/src/CHANGELOG"
+          sed -i -E "s|^releaseNotes: .*$|releaseNotes: \"${notes}\"|" "${app}/umbrel-app.yml"
+          git --no-pager diff
+          git diff --quiet && { echo "Nothing changed" >&2; exit 1; }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update HAProxy to ${version}"
+          git pull --rebase
+          git push
